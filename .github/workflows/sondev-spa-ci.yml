@@ -1,0 +1,36 @@
+name: Sondev SPA validation (no deploy)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [redesign/sondev-spa]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spa-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require complete SPA import
+        run: |
+          test -f src/urls.js && test -f scripts/routing.test.mjs && test -f public/brand/images/hero-nordic-1408.webp || {
+            echo "::error::Import the complete Sondev V5.1 ZIP with scripts/import-sondev-spa.py before running release checks."
+            exit 1
+          }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/ci-browser.mjs
